@@ -1,4 +1,4 @@
-﻿/**
+/**
  * MOUJA TAGHAZOUT - Public Booking API (Google Apps Script)
  * ---------------------------------------------------------
  * Receives booking requests from the website intermediary and appends them
@@ -6,7 +6,7 @@
  *
  * Script Properties required:
  *   SHEET_ID   - Google Sheet ID
- *   API_SECRET - shared secret (min 32 chars), sent as X-Api-Secret header
+ *   API_SECRET - shared secret (min 32 chars), sent in the server-to-server JSON field apiSecret
  */
 
 var SHEET_NAME = 'Reservations';
@@ -77,7 +77,7 @@ function doPost(e) {
       return jsonResponse_(400, { ok: false, error: 'invalid_payload', message: 'Invalid payload.' });
     }
 
-    var authError = authenticate_(e);
+    var authError = authenticate_(payload);
     if (authError) return authError;
 
     var validation = validatePayload_(payload);
@@ -141,7 +141,7 @@ function doPost(e) {
   }
 }
 
-function authenticate_(e) {
+function authenticate_(payload) {
   var props = PropertiesService.getScriptProperties();
   var expected = (props.getProperty('API_SECRET') || '').trim();
   if (!expected || expected.length < 32) {
@@ -149,30 +149,13 @@ function authenticate_(e) {
     return jsonResponse_(503, { ok: false, error: 'service_unavailable', message: 'Service is not configured.' });
   }
 
-  var provided = getHeader_(e, 'x-api-secret');
+  // Apps Script web apps do not expose arbitrary inbound HTTP headers.
+  // Authenticate the JSON sent by our server, not the public browser.
+  var provided = payload && typeof payload.apiSecret === 'string' ? payload.apiSecret : '';
   if (!provided || !safeEquals_(provided, expected)) {
     return jsonResponse_(401, { ok: false, error: 'unauthorized', message: 'Unauthorized.' });
   }
   return null;
-}
-
-function getHeader_(e, name) {
-  if (!e) return '';
-  var lower = name.toLowerCase();
-  // Apps Script may expose headers in different casings depending on runtime.
-  if (e.headers) {
-    if (e.headers[name]) return String(e.headers[name]);
-    if (e.headers[lower]) return String(e.headers[lower]);
-    var upper = lower.split('-').map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join('-');
-    if (e.headers[upper]) return String(e.headers[upper]);
-    // Case-insensitive scan
-    for (var k in e.headers) {
-      if (String(k).toLowerCase() === lower) return String(e.headers[k]);
-    }
-  }
-  // Fallback: some deployments pass parameters
-  if (e.parameter && e.parameter[name]) return String(e.parameter[name]);
-  return '';
 }
 
 function safeEquals_(a, b) {

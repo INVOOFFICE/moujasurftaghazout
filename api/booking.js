@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Server-side intermediary for booking requests (Vercel Serverless Function).
  * Keeps BOOKING_API_SECRET off the client. For other hosts, adapt this handler
  * to an equivalent serverless/worker endpoint (see integrations README).
@@ -79,6 +79,31 @@ function isSafeSourcePath(value) {
 
 function isSafeSourceUrl(value) {
   return /^https:\/\/(www\.)?moujasurftaghazout\.com(\/[A-Za-z0-9\-._~\/?=&%#]*)?$/.test(value);
+}
+
+function isAppsScriptEndpoint(url) {
+  return url.protocol === 'https:' && url.host === 'script.google.com' && url.pathname.endsWith('/exec');
+}
+
+function isAppsScriptContentUrl(url) {
+  return url.protocol === 'https:' && url.host === 'script.googleusercontent.com';
+}
+
+function parseJsonObject(text) {
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function upstreamDiagnostic(response) {
+  const contentType = (response.headers.get('content-type') || '').split(';')[0].trim();
+  return {
+    upstreamStatus: response.status,
+    contentType: contentType || 'unknown',
+  };
 }
 
 function readBody(req) {
@@ -178,22 +203,60 @@ export default async function handler(req, res) {
   const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const upstream = await fetch(apiUrl, {
+    let endpoint;
+    try { endpoint = new URL(apiUrl); } catch {
+      return json(res, 503, { ok: false, error: 'service_unavailable', message: 'Booking service is not configured.' });
+    }
+    if (!isAppsScriptEndpoint(endpoint)) {
+      return json(res, 503, { ok: false, error: 'service_unavailable', message: 'Booking service is not configured.' });
+    }
+
+    const initial = await fetch(endpoint.toString(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'X-Api-Secret': apiSecret,
       },
-      body: JSON.stringify(validation.data),
+      // Server-to-server only: the secret never comes from the browser.
+      body: JSON.stringify({ ...validation.data, apiSecret }),
       signal: controller.signal,
+      redirect: 'manual',
     });
 
-    const text = await upstream.text();
-    let result;
-    try { result = JSON.parse(text); } catch { result = null; }
+    let upstream = initial;
+    let text = '';
 
-    if (!result || typeof result !== 'object') {
-      return json(res, 502, { ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.' });
+    if (initial.status >= 300 && initial.status < 400) {
+      const location = initial.headers.get('Location') || '';
+      let contentUrl = null;
+      try { contentUrl = new URL(location, endpoint); } catch { contentUrl = null; }
+      if (!contentUrl || !isAppsScriptContentUrl(contentUrl)) {
+        return json(res, 502, { ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.', ...upstreamDiagnostic(initial), responseFormat: 'redirect' });
+      }
+
+      const delays = [0, 400, 1000];
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        if (delays[attempt]) await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+        upstream = await fetch(contentUrl.toString(), {
+          method: 'GET',
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+        text = await upstream.text();
+        if (parseJsonObject(text)) break;
+      }
+    } else {
+      text = await initial.text();
+    }
+
+    const result = parseJsonObject(text);
+    if (!result) {
+      // Safe diagnostic: never log the URL, request/response body, or secret.
+      console.warn('Booking API returned non-object JSON or invalid JSON', {
+        status: upstream.status,
+        contentType: upstream.headers.get('content-type') || '',
+        redirected: upstream.redirected,
+      });
+      return json(res, 502, { ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.', ...upstreamDiagnostic(upstream) });
     }
 
     if (!upstream.ok || !result.ok) {
@@ -202,6 +265,7 @@ export default async function handler(req, res) {
         ok: false,
         error: result.error || 'upstream_error',
         message: result.message || 'Unable to submit the booking request.',
+        ...upstreamDiagnostic(upstream),
       });
     }
 

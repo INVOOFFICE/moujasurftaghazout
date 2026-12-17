@@ -215,9 +215,9 @@ export async function handleBookingRequest(request, env) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'X-Api-Secret': apiSecret,
       },
-      body: JSON.stringify(validation.data),
+      // Server-to-server only: the secret never comes from the browser.
+      body: JSON.stringify({ ...validation.data, apiSecret }),
       signal: controller.signal,
       redirect: 'manual',
     });
@@ -250,6 +250,12 @@ export async function handleBookingRequest(request, env) {
 
     const result = parseJsonObject(text);
     if (!result) {
+      // Safe diagnostic: never log the URL, request/response body, or secret.
+      console.warn('Booking API returned non-object JSON or invalid JSON', {
+        status: upstream.status,
+        contentType: upstream.headers.get('content-type') || '',
+        redirected: upstream.redirected,
+      });
       return json({ ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.', ...upstreamDiagnostic(upstream) }, 502, headers);
     }
     if (!upstream.ok || !result.ok) {
