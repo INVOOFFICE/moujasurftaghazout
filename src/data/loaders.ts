@@ -148,7 +148,7 @@ export const SITE = {
   url: 'https://moujasurftaghazout.com',
   phone: '+212615705149',
   whatsapp: 'https://wa.me/212615705149',
-  email: 'mojataghazout@gmail.com',
+  email: 'support@moujasurftaghazout.com',
   address: 'Anchor Point, Taghazout, 80022, Agadir, Morocco',
   addressObject: {
     streetAddress: 'Anchor Point',

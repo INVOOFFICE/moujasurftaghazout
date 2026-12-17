@@ -1,0 +1,210 @@
+const ALLOWED_ORIGINS = new Set([
+  'https://moujasurftaghazout.com',
+  'https://www.moujasurftaghazout.com',
+  'http://localhost:8231',
+  'http://127.0.0.1:8231',
+  'http://localhost:8788',
+  'http://127.0.0.1:8788',
+]);
+
+const ALLOWED_PACKAGE_IDS = new Set([
+  'starter-surfer',
+  'wave-warrior',
+  'nomad-zen',
+  'digital-nomad',
+  'couples-getaway',
+  'group-week',
+]);
+
+const ALLOWED_ACCOMMODATION_IDS = new Set([
+  'A01', 'A02', 'A03', 'A05', 'A06', 'A07', 'A08', 'A09', 'A10', 'A11', 'A12', 'A13', 'A14',
+]);
+
+const MAX_BODY_BYTES = 12000;
+
+function json(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      Pragma: 'no-cache',
+      ...extraHeaders,
+    },
+  });
+}
+
+function getAllowedOrigin(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  if (origin && ALLOWED_ORIGINS.has(origin)) return origin;
+
+  const siteUrl = (env.SITE_URL || '').trim().replace(/\/$/, '');
+  if (siteUrl && origin === siteUrl) return origin;
+
+  if (!origin) {
+    const url = new URL(request.url);
+    const host = url.host;
+    if (host === 'moujasurftaghazout.com' || host === 'www.moujasurftaghazout.com' || host.startsWith('localhost:') || host.startsWith('127.0.0.1:')) {
+      return url.origin;
+    }
+  }
+  return '';
+}
+
+function corsHeaders(origin) {
+  const headers = {
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+  if (origin) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
+
+function asString(value) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
+}
+function isValidEmail(email) {
+  return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(email);
+}
+function isValidName(name) {
+  return /^[A-Za-zÀ-ÖØ-öø-ÿĀ-žȘșȚț' .\-]{2,120}$/.test(name);
+}
+function isValidTravelDates(value) {
+  if (!value) return true;
+  return /^[A-Za-z0-9À-ÖØ-öø-ÿ\s,.\-\/()]{0,120}$/.test(value);
+}
+function isSafeSourcePath(value) {
+  return /^\/[A-Za-z0-9\-._~\/?=&%]*$/.test(value) && !value.includes('//');
+}
+function isSafeSourceUrl(value) {
+  return /^https:\/\/(www\.)?moujasurftaghazout\.com(\/[A-Za-z0-9\-._~\/?=&%#]*)?$/.test(value);
+}
+
+function validate(payload) {
+  const data = {
+    requestId: asString(payload.requestId).trim(),
+    name: asString(payload.name).trim(),
+    email: asString(payload.email).trim().toLowerCase(),
+    travelDates: asString(payload.travelDates).trim(),
+    packageId: asString(payload.packageId).trim(),
+    packageName: asString(payload.packageName).trim(),
+    accommodationId: asString(payload.accommodationId).trim(),
+    accommodationName: asString(payload.accommodationName).trim(),
+    message: asString(payload.message).trim(),
+    sourcePage: asString(payload.sourcePage).trim(),
+    sourceUrl: asString(payload.sourceUrl).trim(),
+    website: asString(payload.website).trim(),
+  };
+
+  if (data.website) return { ok: true, honeypot: true, data };
+  if (!isUuid(data.requestId)) return { ok: false, message: 'Invalid request.' };
+  if (!data.name || data.name.length > 120 || !isValidName(data.name)) return { ok: false, message: 'A valid name is required.' };
+  if (!data.email || data.email.length > 254 || !isValidEmail(data.email)) return { ok: false, message: 'A valid email is required.' };
+  if (!isValidTravelDates(data.travelDates)) return { ok: false, message: 'Travel dates contain invalid characters.' };
+  if (data.message.length > 3000) return { ok: false, message: 'Message is too long.' };
+  if (data.packageId && !ALLOWED_PACKAGE_IDS.has(data.packageId)) return { ok: false, message: 'Selected package is not valid.' };
+  if (data.accommodationId && !ALLOWED_ACCOMMODATION_IDS.has(data.accommodationId)) return { ok: false, message: 'Selected accommodation is not valid.' };
+  if (data.sourcePage && (!isSafeSourcePath(data.sourcePage) || data.sourcePage.length > 300)) return { ok: false, message: 'Invalid source.' };
+  if (data.sourceUrl && (!isSafeSourceUrl(data.sourceUrl) || data.sourceUrl.length > 500)) return { ok: false, message: 'Invalid source.' };
+  return { ok: true, honeypot: false, data };
+}
+
+async function readJsonBody(request) {
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength && contentLength > MAX_BODY_BYTES) {
+    return { error: 'payload_too_large' };
+  }
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return { error: 'payload_too_large' };
+  try {
+    return { data: JSON.parse(text) };
+  } catch {
+    return { error: 'invalid_json' };
+  }
+}
+
+export async function handleBookingRequest(request, env) {
+  const origin = getAllowedOrigin(request, env);
+  const headers = corsHeaders(origin);
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers });
+  }
+
+  if (request.method !== 'POST') {
+    return json({ ok: false, error: 'method_not_allowed', message: 'Method not allowed.' }, 405, headers);
+  }
+
+  const reqOrigin = request.headers.get('Origin') || '';
+  if (reqOrigin && !origin) {
+    return json({ ok: false, error: 'forbidden', message: 'Forbidden.' }, 403, headers);
+  }
+
+  const apiUrl = (env.GOOGLE_SCRIPT_URL || env.BOOKING_API_URL || '').trim();
+  const apiSecret = (env.API_SECRET || env.BOOKING_API_SECRET || '').trim();
+  if (!apiUrl || !apiSecret || apiSecret.length < 32) {
+    return json({ ok: false, error: 'service_unavailable', message: 'Booking service is not configured.' }, 503, headers);
+  }
+
+  const bodyResult = await readJsonBody(request);
+  if (bodyResult.error === 'payload_too_large') {
+    return json({ ok: false, error: 'payload_too_large', message: 'Request is too large.' }, 413, headers);
+  }
+  if (bodyResult.error) {
+    return json({ ok: false, error: 'invalid_json', message: 'Invalid request body.' }, 400, headers);
+  }
+
+  const payload = bodyResult.data;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return json({ ok: false, error: 'invalid_payload', message: 'Invalid request body.' }, 400, headers);
+  }
+
+  const validation = validate(payload);
+  if (!validation.ok) {
+    return json({ ok: false, error: 'validation_error', message: validation.message }, 400, headers);
+  }
+  if (validation.honeypot) {
+    return json({ ok: true, id: validation.data.requestId || null, duplicate: false }, 200, headers);
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const upstream = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-Api-Secret': apiSecret,
+      },
+      body: JSON.stringify(validation.data),
+      signal: controller.signal,
+    });
+
+    const text = await upstream.text();
+    let result = null;
+    try { result = JSON.parse(text); } catch { result = null; }
+
+    if (!result || typeof result !== 'object') {
+      return json({ ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.' }, 502, headers);
+    }
+    if (!upstream.ok || !result.ok) {
+      const status = result.ok === false && upstream.ok ? 400 : Math.min(Math.max(upstream.status || 500, 400), 599);
+      return json({ ok: false, error: result.error || 'upstream_error', message: result.message || 'Unable to submit the booking request.' }, status, headers);
+    }
+
+    return json({ ok: true, id: result.id || validation.data.requestId, duplicate: !!result.duplicate }, 200, headers);
+  } catch (err) {
+    const isTimeout = err && err.name === 'AbortError';
+    return json({ ok: false, error: isTimeout ? 'timeout' : 'upstream_error', message: isTimeout ? 'The booking service timed out. Please try again.' : 'Unable to submit the booking request.' }, isTimeout ? 504 : 502, headers);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
