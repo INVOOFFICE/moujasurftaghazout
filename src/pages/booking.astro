@@ -64,7 +64,7 @@ const accommodationOptions = activeAccommodations.map((stay) => {
           Fill in the form and we'll get back to you within 24 hours with availability and a tailored
           quote.
         </p>
-                <form class="form" data-booking-form data-endpoint="/api/booking" novalidate>
+                <form class="form" data-booking-form data-endpoint="/api/booking" data-site-url={SITE.url} novalidate>
           <div class="field booking-hp" aria-hidden="true">
             <label for="website">Website</label>
             <input class="input" id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
@@ -265,11 +265,11 @@ const accommodationOptions = activeAccommodations.map((stay) => {
     const checkout = checkoutInput?.value || '';
     const nights = calcNights(checkin, checkout);
     if (checkin && checkout && nights !== null && nights > 0) {
-      datesHidden.value = `Check-in: ${formatDate(checkin)} | Check-out: ${formatDate(checkout)} | ${nights} night${nights === 1 ? '' : 's'}`;
+      datesHidden.value = `Check-in ${formatDate(checkin)}, check-out ${formatDate(checkout)}, ${nights} night${nights === 1 ? '' : 's'}`;
     } else if (checkin && checkout) {
-      datesHidden.value = `Check-in: ${formatDate(checkin)} | Check-out: ${formatDate(checkout)}`;
+      datesHidden.value = `Check-in ${formatDate(checkin)}, check-out ${formatDate(checkout)}`;
     } else if (checkin) {
-      datesHidden.value = `Check-in: ${formatDate(checkin)}`;
+      datesHidden.value = `Check-in ${formatDate(checkin)}`;
     } else {
       datesHidden.value = '';
     }
@@ -440,6 +440,7 @@ const accommodationOptions = activeAccommodations.map((stay) => {
 
     const packageName = packageSelect?.selectedOptions[0]?.dataset.name || '';
     const accommodationName = accommodationSelect?.selectedOptions[0]?.dataset.name || '';
+    const canonicalSiteUrl = (form?.dataset.siteUrl || '').replace(/\/$/, '');
 
     const payload = {
       requestId: getOrCreateRequestId(),
@@ -452,7 +453,7 @@ const accommodationOptions = activeAccommodations.map((stay) => {
       accommodationName,
       message,
       sourcePage: window.location.pathname + window.location.search,
-      sourceUrl: window.location.href,
+      sourceUrl: canonicalSiteUrl ? `${canonicalSiteUrl}${window.location.pathname}${window.location.search}` : '',
       website: honeypot,
     };
 
