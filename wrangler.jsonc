@@ -1,6 +1,6 @@
 ﻿{
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mouja-surfcamp",
+  "name": "moujasurftaghazout",
   "main": "worker.js",
   "compatibility_date": "2026-04-06",
   "keep_vars": true,
