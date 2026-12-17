@@ -1,4 +1,4 @@
----
+﻿---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE, packages, image } from '../data/loaders';
 import { activeAccommodations, accommodationTitle } from '../data/accommodations';
@@ -31,30 +31,34 @@ const hero = image('hero_coaching');
         <h2>Tell Us About Your Trip</h2>
         <p class="form-intro">
           Fill in the form and we'll get back to you within 24 hours with availability and a tailored
-          quote. Submitting opens WhatsApp with your details ready to send.
+          quote.
         </p>
-        <form class="form" data-booking-form data-whatsapp={SITE.whatsapp} novalidate>
+                <form class="form" data-booking-form data-endpoint="/api/booking" novalidate>
+          <div class="field booking-hp" aria-hidden="true">
+            <label for="website">Website</label>
+            <input class="input" id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
           <div class="form-row form-row--2">
             <div class="field">
               <label for="name">Full Name</label>
-              <input class="input" id="name" name="name" type="text" required />
+              <input class="input" id="name" name="name" type="text" autocomplete="name" required />
             </div>
             <div class="field">
               <label for="email">Email</label>
-              <input class="input" id="email" name="email" type="email" required />
+              <input class="input" id="email" name="email" type="email" autocomplete="email" required />
             </div>
           </div>
           <div class="form-row form-row--2">
             <div class="field">
               <label for="dates">Travel Dates</label>
-              <input class="input" id="dates" name="dates" type="text" placeholder="e.g. 12-19 April" />
+              <input class="input" id="dates" name="dates" type="text" placeholder="e.g. 12-19 April" autocomplete="off" />
             </div>
             <div class="field">
               <label for="package">Preferred Package</label>
               <select class="select" id="package" name="package">
                 <option value="">Select a package</option>
                 {packages.map((p) => (
-                  <option value={p.name}>{p.name} ({p.price})</option>
+                  <option value={p.id} data-name={p.name}>{p.name} ({p.price})</option>
                 ))}
               </select>
             </div>
@@ -64,7 +68,7 @@ const hero = image('hero_coaching');
             <select class="select" id="accommodation" name="accommodation">
               <option value="">No preference — recommend the best fit</option>
               {activeAccommodations.map((stay) => (
-                <option value={stay.id}>{accommodationTitle(stay)} — {stay.zone}</option>
+                <option value={stay.id} data-name={accommodationTitle(stay)}>{accommodationTitle(stay)} — {stay.zone}</option>
               ))}
             </select>
           </div>
@@ -78,7 +82,8 @@ const hero = image('hero_coaching');
               placeholder="Tell us about your level, group size and any questions"
             ></textarea>
           </div>
-          <button class="btn btn-primary btn-lg btn-block" type="submit">Send Booking Request</button>
+          <p class="form-status" data-booking-status role="status" aria-live="polite"></p>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" data-booking-submit>Send Booking Request</button>
         </form>
       </div>
 
@@ -114,43 +119,149 @@ const hero = image('hero_coaching');
 <script>
   const form = document.querySelector<HTMLFormElement>('[data-booking-form]');
   const accommodationSelect = form?.querySelector<HTMLSelectElement>('select[name="accommodation"]');
+  const packageSelect = form?.querySelector<HTMLSelectElement>('select[name="package"]');
+  const statusEl = form?.querySelector<HTMLElement>('[data-booking-status]');
+  const submitBtn = form?.querySelector<HTMLButtonElement>('[data-booking-submit]');
 
+  const setStatus = (message: string, type: 'idle' | 'loading' | 'success' | 'error') => {
+    if (!statusEl) return;
+    statusEl.textContent = message;
+    statusEl.dataset.state = type;
+  };
+
+  const getOrCreateRequestId = () => {
+    const key = 'mouja_booking_request_id';
+    try {
+      const existing = sessionStorage.getItem(key);
+      if (existing) return existing;
+      const id = (crypto && 'randomUUID' in crypto)
+        ? crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = (Math.random() * 16) | 0;
+            const v = c === 'x' ? r : (r & 0x3) | 0x8;
+            return v.toString(16);
+          });
+      sessionStorage.setItem(key, id);
+      return id;
+    } catch {
+      return (crypto && 'randomUUID' in crypto) ? crypto.randomUUID() : String(Date.now());
+    }
+  };
+
+  const clearRequestId = () => {
+    try { sessionStorage.removeItem('mouja_booking_request_id'); } catch { /* ignore */ }
+  };
+
+  const endpoint = form?.dataset.endpoint || '/api/booking';
+
+  const params = new URLSearchParams(window.location.search);
   if (accommodationSelect) {
-    const requested = new URLSearchParams(window.location.search).get('accommodation');
-    if (requested && Array.from(accommodationSelect.options).some((o) => o.value === requested)) {
-      accommodationSelect.value = requested;
+    const requestedAccommodation = params.get('accommodation');
+    if (requestedAccommodation && Array.from(accommodationSelect.options).some((o) => o.value === requestedAccommodation)) {
+      accommodationSelect.value = requestedAccommodation;
+    }
+  }
+  if (packageSelect) {
+    const requestedPackage = params.get('package');
+    if (requestedPackage && Array.from(packageSelect.options).some((o) => o.value === requestedPackage)) {
+      packageSelect.value = requestedPackage;
     }
   }
 
-  form?.addEventListener('submit', (e) => {
+  form?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = new FormData(form);
-    const name = (data.get('name') as string)?.trim() ?? '';
-    const email = (data.get('email') as string)?.trim() ?? '';
-    const dates = (data.get('dates') as string)?.trim() ?? '';
-    const pkg = (data.get('package') as string)?.trim() ?? '';
-    const accommodation = accommodationSelect?.value
-      ? (accommodationSelect.selectedOptions[0]?.text ?? '')
-      : '';
-    const message = (data.get('message') as string)?.trim() ?? '';
+    if (!form) return;
+    if (submitBtn?.disabled) return;
 
-    if (!name || !email) {
+    const data = new FormData(form);
+    const name = ((data.get('name') as string) || '').trim();
+    const email = ((data.get('email') as string) || '').trim();
+    const dates = ((data.get('dates') as string) || '').trim();
+    const packageId = ((data.get('package') as string) || '').trim();
+    const accommodationId = ((data.get('accommodation') as string) || '').trim();
+    const message = ((data.get('message') as string) || '').trim();
+    const honeypot = ((data.get('website') as string) || '').trim();
+
+    if (!name) {
+      setStatus('Please enter your full name.', 'error');
       form.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
       return;
     }
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (!emailOk) {
+      setStatus('Please enter a valid email address.', 'error');
+      form.querySelector<HTMLInputElement>('input[name="email"]')?.focus();
+      return;
+    }
 
-    const lines = [
-      'New booking request from the website',
-      `Name: ${name}`,
-      `Email: ${email}`,
-      dates ? `Dates: ${dates}` : '',
-      pkg ? `Package: ${pkg}` : '',
-      accommodation ? `Accommodation: ${accommodation}` : '',
-      message ? `Message: ${message}` : '',
-    ].filter(Boolean);
+    const packageName = packageSelect?.selectedOptions[0]?.dataset.name || '';
+    const accommodationName = accommodationSelect?.selectedOptions[0]?.dataset.name || '';
 
-    const whatsappUrl = form?.dataset.whatsapp ?? '';
-    const url = `${whatsappUrl}?text=${encodeURIComponent(lines.join('\n'))}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const payload = {
+      requestId: getOrCreateRequestId(),
+      name,
+      email,
+      travelDates: dates,
+      packageId,
+      packageName,
+      accommodationId,
+      accommodationName,
+      message,
+      sourcePage: window.location.pathname + window.location.search,
+      sourceUrl: window.location.href,
+      website: honeypot,
+    };
+
+    setStatus('Sending your request...', 'loading');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.dataset.label = submitBtn.textContent || '';
+      submitBtn.textContent = 'Sending...';
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      window.clearTimeout(timeout);
+
+      let result: any = null;
+      try { result = await res.json(); } catch { result = null; }
+
+      if (!res.ok || !result || result.ok !== true) {
+        const msg = (result && result.message) ? result.message : 'We could not send your request. Please try again or contact us on WhatsApp.';
+        setStatus(msg, 'error');
+        return;
+      }
+
+      clearRequestId();
+      form.reset();
+      // Restore accommodation prefill if present in URL
+      const requested = new URLSearchParams(window.location.search).get('accommodation');
+      if (requested && accommodationSelect && Array.from(accommodationSelect.options).some((o) => o.value === requested)) {
+        accommodationSelect.value = requested;
+      }
+      setStatus('Thank you. Your booking request has been received. We will get back to you within 24 hours with availability and a tailored quote.', 'success');
+    } catch (err: any) {
+      const aborted = err && err.name === 'AbortError';
+      setStatus(aborted
+        ? 'The request timed out. Please check your connection and try again.'
+        : 'A network error occurred. Please check your connection and try again, or contact us on WhatsApp.',
+      'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitBtn.dataset.label || 'Send Booking Request';
+      }
+    }
   });
 </script>
+
+
+
+

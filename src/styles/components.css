@@ -2703,3 +2703,43 @@
   max-width: 52ch;
   text-align: left;
 }
+
+/* Booking form - honeypot & status */
+.booking-hp {
+  position: absolute !important;
+  left: -10000px !important;
+  top: auto !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0;
+  pointer-events: none;
+}
+.form-status {
+  min-height: 1.25rem;
+  margin: -0.25rem 0 1rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.form-status:empty {
+  min-height: 0;
+  margin: 0;
+}
+.form-status[data-state='loading'] {
+  color: var(--text-muted);
+}
+.form-status[data-state='success'] {
+  color: #1f6a4a;
+  background: #eef7f2;
+  border: 1px solid #cfe6d9;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm, 8px);
+}
+.form-status[data-state='error'] {
+  color: #9a3d3d;
+  background: #fbf1f1;
+  border: 1px solid #efd4d4;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm, 8px);
+}
