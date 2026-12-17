@@ -1,9 +1,40 @@
 ﻿---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE, packages, image } from '../data/loaders';
-import { activeAccommodations, accommodationTitle } from '../data/accommodations';
+import {
+  ACCOMMODATION_PRICING,
+  accommodationImages,
+  accommodationTitle,
+  activeAccommodations,
+  canDisplayRate,
+  isRateVerified,
+} from '../data/accommodations';
 
 const hero = image('hero_coaching');
+
+const accommodationOptions = activeAccommodations.map((stay) => {
+  const rateVisible = canDisplayRate(stay) && stay.price > 0;
+  const symbol = stay.currency === 'EUR' ? '€' : `${stay.currency} `;
+  const rateLabel = rateVisible
+    ? `${symbol}${stay.price}/night${!isRateVerified(stay) ? ` (${ACCOMMODATION_PRICING.provisionalShortLabel.toLowerCase()})` : ''}`
+    : ACCOMMODATION_PRICING.onRequestLabel;
+  const photo = accommodationImages(stay)[0];
+  return {
+    id: stay.id,
+    name: accommodationTitle(stay),
+    zone: stay.zone,
+    bedrooms: stay.bedrooms,
+    maxGuests: stay.maxGuests,
+    price: stay.price,
+    currency: stay.currency,
+    ratePeriod: stay.ratePeriod || 'night',
+    rateVisible,
+    rateVerified: isRateVerified(stay),
+    rateLabel,
+    imageSrc: photo?.src || '',
+    imageAlt: photo?.alt || accommodationTitle(stay),
+  };
+});
 ---
 
 <BaseLayout
@@ -50,27 +81,68 @@ const hero = image('hero_coaching');
           </div>
           <div class="form-row form-row--2">
             <div class="field">
-              <label for="dates">Travel Dates</label>
-              <input class="input" id="dates" name="dates" type="text" placeholder="e.g. 12-19 April" autocomplete="off" />
+              <label for="checkin">Check-in</label>
+              <input class="input" id="checkin" name="checkin" type="date" autocomplete="off" data-booking-checkin />
             </div>
             <div class="field">
-              <label for="package">Preferred Package</label>
-              <select class="select" id="package" name="package">
-                <option value="">Select a package</option>
-                {packages.map((p) => (
-                  <option value={p.id} data-name={p.name}>{p.name} ({p.price})</option>
-                ))}
-              </select>
+              <label for="checkout">Check-out</label>
+              <input class="input" id="checkout" name="checkout" type="date" autocomplete="off" data-booking-checkout />
             </div>
+          </div>
+          <p class="booking-nights" data-booking-nights aria-live="polite">Select check-in and check-out dates to calculate nights.</p>
+          <input id="dates" name="dates" type="hidden" value="" data-booking-dates />
+
+          <div class="field">
+            <label for="package">Preferred Package</label>
+            <select class="select" id="package" name="package">
+              <option value="">Select a package</option>
+              {packages.map((p) => (
+                <option value={p.id} data-name={p.name}>{p.name} ({p.price})</option>
+              ))}
+            </select>
           </div>
           <div class="field">
             <label for="accommodation">Accommodation (optional)</label>
             <select class="select" id="accommodation" name="accommodation">
-              <option value="">No preference — recommend the best fit</option>
-              {activeAccommodations.map((stay) => (
-                <option value={stay.id} data-name={accommodationTitle(stay)}>{accommodationTitle(stay)} — {stay.zone}</option>
+              <option value="" data-name="" data-price="0" data-currency="EUR" data-rate-visible="false" data-rate-verified="false" data-rate-label="" data-image-src="" data-image-alt="" data-max-guests="" data-bedrooms="" data-zone="">No preference - recommend the best fit</option>
+              {accommodationOptions.map((stay) => (
+                <option
+                  value={stay.id}
+                  data-name={stay.name}
+                  data-price={String(stay.price)}
+                  data-currency={stay.currency}
+                  data-rate-visible={stay.rateVisible ? 'true' : 'false'}
+                  data-rate-verified={stay.rateVerified ? 'true' : 'false'}
+                  data-rate-label={stay.rateLabel}
+                  data-image-src={stay.imageSrc}
+                  data-image-alt={stay.imageAlt}
+                  data-max-guests={String(stay.maxGuests)}
+                  data-bedrooms={String(stay.bedrooms)}
+                  data-zone={stay.zone}
+                >
+                  {stay.name} - {stay.rateLabel}
+                </option>
               ))}
             </select>
+          </div>
+
+          <div class="booking-accom-card" data-accom-card hidden>
+            <div class="booking-accom-card__media">
+              <img data-accom-image src="" alt="" loading="lazy" decoding="async" />
+            </div>
+            <div class="booking-accom-card__body">
+              <p class="booking-accom-card__eyebrow">Selected accommodation</p>
+              <h3 class="booking-accom-card__title" data-accom-title></h3>
+              <p class="booking-accom-card__meta" data-accom-meta></p>
+              <p class="booking-accom-card__rate" data-accom-rate></p>
+              <p class="booking-accom-card__note" data-accom-note></p>
+            </div>
+          </div>
+
+          <div class="booking-estimate" data-booking-estimate aria-live="polite">
+            <p class="booking-estimate__label">Estimated accommodation cost</p>
+            <p class="booking-estimate__value" data-estimate-value>Select an accommodation and dates to see an estimate.</p>
+            <p class="booking-estimate__note" data-estimate-note>Estimate only. Final availability and quote are confirmed by our team.</p>
           </div>
           <div class="field">
             <label for="message">Message</label>
@@ -122,11 +194,171 @@ const hero = image('hero_coaching');
   const packageSelect = form?.querySelector<HTMLSelectElement>('select[name="package"]');
   const statusEl = form?.querySelector<HTMLElement>('[data-booking-status]');
   const submitBtn = form?.querySelector<HTMLButtonElement>('[data-booking-submit]');
+  const checkinInput = form?.querySelector<HTMLInputElement>('[data-booking-checkin]');
+  const checkoutInput = form?.querySelector<HTMLInputElement>('[data-booking-checkout]');
+  const datesHidden = form?.querySelector<HTMLInputElement>('[data-booking-dates]');
+  const nightsEl = form?.querySelector<HTMLElement>('[data-booking-nights]');
+  const accomCard = form?.querySelector<HTMLElement>('[data-accom-card]');
+  const accomImage = form?.querySelector<HTMLImageElement>('[data-accom-image]');
+  const accomTitle = form?.querySelector<HTMLElement>('[data-accom-title]');
+  const accomMeta = form?.querySelector<HTMLElement>('[data-accom-meta]');
+  const accomRate = form?.querySelector<HTMLElement>('[data-accom-rate]');
+  const accomNote = form?.querySelector<HTMLElement>('[data-accom-note]');
+  const estimateValue = form?.querySelector<HTMLElement>('[data-estimate-value]');
+  const estimateNote = form?.querySelector<HTMLElement>('[data-estimate-note]');
 
   const setStatus = (message: string, type: 'idle' | 'loading' | 'success' | 'error') => {
     if (!statusEl) return;
     statusEl.textContent = message;
     statusEl.dataset.state = type;
+  };
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const toIsoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    dt.setHours(0, 0, 0, 0);
+    return dt;
+  };
+  const formatDate = (value: string) => {
+    const dt = parseDate(value);
+    if (!dt) return value;
+    return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+  const currencySymbol = (currency: string) => (currency === 'EUR' ? '€' : `${currency} `);
+  const formatMoney = (amount: number, currency: string) => {
+    const rounded = Math.round(amount * 100) / 100;
+    const value = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+    return `${currencySymbol(currency)}${value}`;
+  };
+  const calcNights = (checkin: string, checkout: string) => {
+    const a = parseDate(checkin);
+    const b = parseDate(checkout);
+    if (!a || !b) return null;
+    const diff = Math.round((b.getTime() - a.getTime()) / 86400000);
+    return diff;
+  };
+
+  const syncMinDates = () => {
+    const today = toIsoDate(new Date());
+    if (checkinInput) checkinInput.min = today;
+    if (checkoutInput) {
+      const ci = checkinInput?.value ? parseDate(checkinInput.value) : null;
+      if (ci) {
+        const minOut = new Date(ci);
+        minOut.setDate(minOut.getDate() + 1);
+        checkoutInput.min = toIsoDate(minOut);
+      } else {
+        const minOut = new Date();
+        minOut.setDate(minOut.getDate() + 1);
+        checkoutInput.min = toIsoDate(minOut);
+      }
+    }
+  };
+
+  const syncTravelDates = () => {
+    if (!datesHidden) return;
+    const checkin = checkinInput?.value || '';
+    const checkout = checkoutInput?.value || '';
+    const nights = calcNights(checkin, checkout);
+    if (checkin && checkout && nights !== null && nights > 0) {
+      datesHidden.value = `Check-in: ${formatDate(checkin)} | Check-out: ${formatDate(checkout)} | ${nights} night${nights === 1 ? '' : 's'}`;
+    } else if (checkin && checkout) {
+      datesHidden.value = `Check-in: ${formatDate(checkin)} | Check-out: ${formatDate(checkout)}`;
+    } else if (checkin) {
+      datesHidden.value = `Check-in: ${formatDate(checkin)}`;
+    } else {
+      datesHidden.value = '';
+    }
+  };
+
+  const updateBookingSummary = () => {
+    syncMinDates();
+    syncTravelDates();
+
+    const checkin = checkinInput?.value || '';
+    const checkout = checkoutInput?.value || '';
+    const nights = calcNights(checkin, checkout);
+
+    if (nightsEl) {
+      if (checkin && checkout && nights !== null && nights > 0) {
+        nightsEl.textContent = `${nights} night${nights === 1 ? '' : 's'} selected`;
+        nightsEl.dataset.state = 'ok';
+      } else if (checkin && checkout && nights !== null && nights <= 0) {
+        nightsEl.textContent = 'Check-out must be after check-in.';
+        nightsEl.dataset.state = 'error';
+      } else {
+        nightsEl.textContent = 'Select check-in and check-out dates to calculate nights.';
+        nightsEl.dataset.state = 'idle';
+      }
+    }
+
+    const opt = accommodationSelect?.selectedOptions[0];
+    const accomId = (opt?.value || '').trim();
+    const name = opt?.dataset.name || '';
+    const zone = opt?.dataset.zone || '';
+    const bedrooms = opt?.dataset.bedrooms || '';
+    const maxGuests = opt?.dataset.maxGuests || '';
+    const imageSrc = opt?.dataset.imageSrc || '';
+    const imageAlt = opt?.dataset.imageAlt || name || 'Accommodation';
+    const rateLabel = opt?.dataset.rateLabel || '';
+    const rateVisible = opt?.dataset.rateVisible === 'true';
+    const rateVerified = opt?.dataset.rateVerified === 'true';
+    const price = Number(opt?.dataset.price || '0');
+    const currency = opt?.dataset.currency || 'EUR';
+
+    if (accomCard) {
+      if (accomId) {
+        accomCard.hidden = false;
+        if (accomImage) {
+          if (imageSrc) {
+            accomImage.src = imageSrc;
+            accomImage.alt = imageAlt;
+            accomImage.style.display = '';
+          } else {
+            accomImage.removeAttribute('src');
+            accomImage.alt = '';
+            accomImage.style.display = 'none';
+          }
+        }
+        if (accomTitle) accomTitle.textContent = name;
+        const metaBits = [zone ? zone : '', bedrooms ? `${bedrooms} bedroom${bedrooms === '1' ? '' : 's'}` : '', maxGuests ? `up to ${maxGuests} guests` : ''].filter(Boolean);
+        if (accomMeta) accomMeta.textContent = metaBits.join(' · ');
+        if (accomRate) accomRate.textContent = rateLabel;
+        if (accomNote) accomNote.textContent = rateVisible && !rateVerified ? 'Provisional rate shown for estimation only. Final price is confirmed by our team.' : (rateVisible ? 'Rate per night for the selected accommodation.' : 'Our team will confirm the accommodation rate for your dates.');
+      } else {
+        accomCard.hidden = true;
+        if (accomImage) { accomImage.removeAttribute('src'); accomImage.alt = ''; }
+      }
+    }
+
+    if (estimateValue && estimateNote) {
+      if (!accomId) {
+        estimateValue.textContent = 'Select an accommodation to see an estimate.';
+        estimateNote.textContent = 'Estimate only. Final availability and quote are confirmed by our team.';
+      } else if (!rateVisible || !(price > 0)) {
+        estimateValue.textContent = 'Price on request for the selected accommodation.';
+        estimateNote.textContent = 'Our team will confirm availability and the exact quote for your dates.';
+      } else if (nights !== null && nights > 0) {
+        const total = price * nights;
+        const perNight = formatMoney(price, currency);
+        const totalLabel = formatMoney(total, currency);
+        estimateValue.textContent = `${totalLabel} for ${nights} night${nights === 1 ? '' : 's'} (${perNight}/night)`;
+        estimateNote.textContent = rateVerified
+          ? 'Estimated accommodation cost only. Final availability and quote are confirmed by our team.'
+          : 'Estimated accommodation cost based on a provisional rate. Final availability and quote are confirmed by our team.';
+      } else if (checkin && checkout && nights !== null && nights <= 0) {
+        estimateValue.textContent = 'Select a valid check-out date to calculate the estimate.';
+        estimateNote.textContent = 'Check-out must be after check-in.';
+      } else {
+        const perNight = formatMoney(price, currency);
+        estimateValue.textContent = `${perNight}/night`;
+        estimateNote.textContent = 'Select check-in and check-out dates to calculate the estimated total. Final availability and quote are confirmed by our team.';
+      }
+    }
   };
 
   const getOrCreateRequestId = () => {
@@ -167,6 +399,18 @@ const hero = image('hero_coaching');
       packageSelect.value = requestedPackage;
     }
   }
+
+  syncMinDates();
+  updateBookingSummary();
+  checkinInput?.addEventListener('change', () => {
+    if (checkinInput.value && checkoutInput?.value) {
+      const n = calcNights(checkinInput.value, checkoutInput.value);
+      if (n === null || n <= 0) checkoutInput.value = '';
+    }
+    updateBookingSummary();
+  });
+  checkoutInput?.addEventListener('change', updateBookingSummary);
+  accommodationSelect?.addEventListener('change', updateBookingSummary);
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -246,6 +490,8 @@ const hero = image('hero_coaching');
       if (requested && accommodationSelect && Array.from(accommodationSelect.options).some((o) => o.value === requested)) {
         accommodationSelect.value = requested;
       }
+      syncMinDates();
+      updateBookingSummary();
       setStatus('Thank you. Your booking request has been received. We will get back to you within 24 hours with availability and a tailored quote.', 'success');
     } catch (err: any) {
       const aborted = err && err.name === 'AbortError';
