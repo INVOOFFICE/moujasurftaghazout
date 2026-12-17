@@ -88,6 +88,31 @@ function isSafeSourceUrl(value) {
   return /^https:\/\/(www\.)?moujasurftaghazout\.com(\/[A-Za-z0-9\-._~\/?=&%#]*)?$/.test(value);
 }
 
+function isAppsScriptEndpoint(url) {
+  return url.protocol === 'https:' && url.host === 'script.google.com' && url.pathname.endsWith('/exec');
+}
+
+function isAppsScriptContentUrl(url) {
+  return url.protocol === 'https:' && url.host === 'script.googleusercontent.com';
+}
+
+function parseJsonObject(text) {
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function upstreamDiagnostic(response) {
+  const contentType = (response.headers.get('content-type') || '').split(';')[0].trim();
+  return {
+    upstreamStatus: response.status,
+    contentType: contentType || 'unknown',
+  };
+}
+
 function validate(payload) {
   const data = {
     requestId: asString(payload.requestId).trim(),
@@ -178,7 +203,15 @@ export async function handleBookingRequest(request, env) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    const upstream = await fetch(apiUrl, {
+    let endpoint;
+    try { endpoint = new URL(apiUrl); } catch {
+      return json({ ok: false, error: 'service_unavailable', message: 'Booking service is not configured.' }, 503, headers);
+    }
+    if (!isAppsScriptEndpoint(endpoint)) {
+      return json({ ok: false, error: 'service_unavailable', message: 'Booking service is not configured.' }, 503, headers);
+    }
+
+    const initial = await fetch(endpoint.toString(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
@@ -186,18 +219,42 @@ export async function handleBookingRequest(request, env) {
       },
       body: JSON.stringify(validation.data),
       signal: controller.signal,
+      redirect: 'manual',
     });
 
-    const text = await upstream.text();
-    let result = null;
-    try { result = JSON.parse(text); } catch { result = null; }
+    let upstream = initial;
+    let text = '';
 
-    if (!result || typeof result !== 'object') {
-      return json({ ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.' }, 502, headers);
+    if (initial.status >= 300 && initial.status < 400) {
+      const location = initial.headers.get('Location') || '';
+      let contentUrl = null;
+      try { contentUrl = new URL(location, endpoint); } catch { contentUrl = null; }
+      if (!contentUrl || !isAppsScriptContentUrl(contentUrl)) {
+        return json({ ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.', ...upstreamDiagnostic(initial), responseFormat: 'redirect' }, 502, headers);
+      }
+
+      const delays = [0, 400, 1000];
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        if (delays[attempt]) await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+        upstream = await fetch(contentUrl.toString(), {
+          method: 'GET',
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+        text = await upstream.text();
+        if (parseJsonObject(text)) break;
+      }
+    } else {
+      text = await initial.text();
+    }
+
+    const result = parseJsonObject(text);
+    if (!result) {
+      return json({ ok: false, error: 'upstream_error', message: 'Booking service returned an invalid response.', ...upstreamDiagnostic(upstream) }, 502, headers);
     }
     if (!upstream.ok || !result.ok) {
       const status = result.ok === false && upstream.ok ? 400 : Math.min(Math.max(upstream.status || 500, 400), 599);
-      return json({ ok: false, error: result.error || 'upstream_error', message: result.message || 'Unable to submit the booking request.' }, status, headers);
+      return json({ ok: false, error: result.error || 'upstream_error', message: result.message || 'Unable to submit the booking request.', ...upstreamDiagnostic(upstream) }, status, headers);
     }
 
     return json({ ok: true, id: result.id || validation.data.requestId, duplicate: !!result.duplicate }, 200, headers);
