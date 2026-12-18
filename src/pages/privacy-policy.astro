@@ -1,0 +1,244 @@
+﻿---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/loaders';
+---
+<BaseLayout
+  title="Privacy Policy | MOUJA TAGHAZOUT"
+  description="Privacy Policy for MOUJA TAGHAZOUT and the internal Mouja Surf Content Manager. Learn how we handle booking information, contact details, Pinterest API access, and data requests."
+  canonical="/privacy-policy"
+  bodyClass="page-legal"
+  breadcrumb={['Privacy Policy']}
+>
+  <section class="detail-hero">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a><span aria-hidden="true">/</span><span>Privacy Policy</span>
+      </nav>
+      <h1>Privacy Policy</h1>
+      <p>How we handle information for our website and internal content tools.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container container-narrow prose">
+      <p>Last updated: April 10, 2026</p>
+
+      <h2>Introduction</h2>
+      <p>
+        {SITE.businessName}, operating under the visible brand {SITE.name} ("we", "us", or "our"), is responsible for
+        this website and for the internal Mouja Surf Content Manager application described in this policy. This Privacy
+        Policy explains how we handle information when you visit our website or when we use our internal content
+        management application in connection with our business operations.
+      </p>
+      <p>
+        Our business is based in Taghazout, Morocco. If you have questions about this policy or about a data request,
+        you can contact us using the details in the <a href="#contact-information">Contact information</a> section below.
+      </p>
+
+      <h2>Scope of this policy</h2>
+      <p>This policy covers:</p>
+      <ul class="dot-list">
+        <li>The public website at {SITE.url} and its related pages.</li>
+        <li>
+          The Mouja Surf Content Manager, an internal business application used by {SITE.businessName} to manage and
+          schedule original business media content.
+        </li>
+      </ul>
+      <p>
+        This policy does not cover third-party websites or services that have their own privacy policies, including
+        Google and Pinterest.
+      </p>
+
+      <h2>Information we collect</h2>
+      <p>We collect only information that is needed for the website and application functions described in this policy.</p>
+      <h3>Information you provide through the website</h3>
+      <p>When you submit a booking request through our website, we may collect:</p>
+      <ul class="dot-list">
+        <li>Full name.</li>
+        <li>Email address.</li>
+        <li>Travel dates (check-in and check-out information you select).</li>
+        <li>Preferred package and accommodation selection, if you provide them.</li>
+        <li>Any message or trip details you choose to include in your request.</li>
+      </ul>
+      <p>
+        The booking form also includes a technical request identifier used to manage the submission process in your
+        browser session. We do not ask you to create a website account or submit payment card details through this form.
+      </p>
+      <h3>Information related to the internal content application</h3>
+      <p>
+        The Mouja Surf Content Manager is an internal tool used by our business. It is not a public sign-up service for
+        customers. When used by our team, it may process business content and account information needed to connect to
+        an authorized Pinterest business account, such as board information, Pin information, media files selected for
+        publication, scheduling details, and publication status or history where those features are implemented.
+      </p>
+      <h3>Technical information</h3>
+      <p>
+        Like most websites, our hosting and service providers may process technical information such as IP address,
+        browser type, device information, and basic request logs when you access the website. Our website also uses
+        cookies or similar browser storage where described in our <a href="/cookies">Cookie Policy</a>.
+      </p>
+
+      <h2>How we use information</h2>
+      <p>We use information for the following purposes:</p>
+      <ul class="dot-list">
+        <li>To respond to booking requests, questions, and customer communications.</li>
+        <li>To manage booking enquiries and prepare availability or quote information.</li>
+        <li>To operate, maintain, and secure our website.</li>
+        <li>To manage our own original business media and publish content to our authorized Pinterest business account.</li>
+        <li>To keep internal records related to content scheduling, publication status, and business operations where applicable.</li>
+      </ul>
+      <p>
+        We do not sell personal information. We use information only for legitimate business purposes related to the
+        services and operations described on this page.
+      </p>
+
+      <h2>Pinterest API integration</h2>
+      <p>
+        Mouja Surf Content Manager is an internal business tool developed by {SITE.businessName} using Google Apps
+        Script, Google Sheets, and Google Drive. It is used to manage and schedule original photos and videos owned or
+        created by our business for our own Pinterest presence.
+      </p>
+      <p>The application uses Pinterest API v5 for the following actual business functions:</p>
+      <ul class="dot-list">
+        <li>Connecting an authorized Pinterest business account through OAuth 2.0 authorization.</li>
+        <li>Accessing authorized Pinterest boards and Pins needed for content management.</li>
+        <li>Preparing and scheduling original business content for publication.</li>
+        <li>
+          Publishing original surfing, accommodation, lifestyle, and tourism media that belongs to our business.
+        </li>
+        <li>Managing publication status and history where those features are implemented.</li>
+      </ul>
+      <p>
+        Pinterest access is limited to the permissions required for the application's actual functionality. We use the
+        integration only for our own business account and content workflow. We do not use the application to sell
+        Pinterest data, to build unrelated user profiles, or to access Pinterest accounts without authorization.
+      </p>
+      <p>
+        This page describes our current internal use of the Pinterest API. It does not claim that the application has
+        received Pinterest approval, certification, endorsement, or partnership.
+      </p>
+
+      <h2>Pinterest account authorization</h2>
+      <p>
+        If our team connects a Pinterest account to Mouja Surf Content Manager, the connection is made through
+        Pinterest's OAuth 2.0 authorization process. This means Pinterest account credentials are entered on Pinterest's
+        authorization screens, not stored by us in plain text in this website.
+      </p>
+      <p>
+        Access can be revoked by the authorized Pinterest account owner from Pinterest account settings or by removing
+        the application's access. If you are an authorized representative of {SITE.businessName} and need help removing
+        stored authorization data associated with the internal application, contact us at
+        <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. We will review the request and remove stored authorization
+        data that is within our control, unless we must keep certain records for a legitimate business or legal reason.
+      </p>
+      <p>
+        We do not display, publish, or share API credentials, access tokens, refresh tokens, or application secrets.
+      </p>
+
+      <h2>Data storage and security</h2>
+      <p>
+        Website booking requests are handled through the website's booking process. The internal Mouja Surf Content
+        Manager uses Google Apps Script, Google Sheets, and Google Drive as part of its business workflow. Depending on
+        the configuration used by our team, these tools may store content planning information, publication records, and
+        technical data needed to operate the integration.
+      </p>
+      <p>
+        We take reasonable administrative and access-control measures appropriate to an internal business tool, such as
+        limiting access to authorized business users and using Google and Pinterest account controls. We do not make
+        claims of absolute security, and no method of transmission or storage can be guaranteed to be completely secure.
+      </p>
+
+      <h2>Third-party services</h2>
+      <p>Our website and internal application rely on third-party services, including:</p>
+      <ul class="dot-list">
+        <li>
+          <strong>Google</strong> (including Google Apps Script, Google Sheets, and Google Drive) for internal
+          application workflows and business data handling.
+        </li>
+        <li>
+          <strong>Pinterest</strong> for Pinterest account authorization and Pinterest API functionality used by our
+          internal content workflow.
+        </li>
+      </ul>
+      <p>
+        These providers process data under their own terms and privacy policies. We encourage you to review:
+      </p>
+      <ul class="dot-list">
+        <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a></li>
+        <li><a href="https://policy.pinterest.com/en/privacy-policy" target="_blank" rel="noopener noreferrer">Pinterest Privacy Policy</a></li>
+        <li><a href="https://developers.pinterest.com/terms/" target="_blank" rel="noopener noreferrer">Pinterest Developer Terms</a></li>
+      </ul>
+      <p>
+        We may share information with service providers or authorities only when necessary to operate our services,
+        respond to a request, comply with applicable law, or protect our legitimate business interests. We do not sell
+        personal information.
+      </p>
+
+      <h2>Data retention and deletion</h2>
+      <p>
+        We keep information only for as long as reasonably necessary for the purposes described in this policy, including
+        responding to enquiries, managing bookings, maintaining business records, and operating our internal content
+        workflow.
+      </p>
+      <p>
+        Retention periods may vary depending on the type of record and the reason it was collected. Some booking or
+        business records may need to be kept longer where required for operational, legal, accounting, or dispute-handling
+        purposes. Specific retention periods for the website booking process and for Mouja Surf Content Manager records
+        should be confirmed by the business owner and documented internally.
+      </p>
+      <p>
+        You may request deletion of personal information or removal of stored Pinterest authorization data by contacting
+        us at <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. We will review each request and respond within a
+        reasonable time. Where deletion is not possible immediately, we will explain the reason, such as a legal or
+        legitimate business retention requirement.
+      </p>
+
+      <h2>User rights</h2>
+      <p>
+        Depending on your location and applicable law, you may have rights to request access to, correction of, or
+        deletion of personal information we hold about you. You may also have the right to object to or request
+        restriction of certain processing in some circumstances.
+      </p>
+      <p>
+        Moroccan Law 09-08 on the protection of individuals with regard to the processing of personal data may apply to
+        certain processing activities, and other privacy laws may apply depending on your location and the context of
+        your interaction with us. We handle requests in line with applicable legal requirements, but this policy is not a
+        guarantee of any specific legal outcome.
+      </p>
+      <p>
+        To make a request, contact us using the details below. We may need to verify your identity or authority before
+        responding.
+      </p>
+
+      <h2>Cookies</h2>
+      <p>
+        For information about cookies and similar technologies used on our website, please read our
+        <a href="/cookies">Cookie Policy</a>.
+      </p>
+
+      <h2>Children's privacy</h2>
+      <p>
+        Our website and the Mouja Surf Content Manager are intended for general audiences and business use. We do not
+        knowingly collect personal information from children through the website booking form for marketing purposes. If
+        you believe a child has provided personal information to us through our website, please contact us so we can
+        review and delete the information where appropriate.
+      </p>
+
+      <h2>Changes to this policy</h2>
+      <p>
+        We may update this Privacy Policy from time to time to reflect changes to our website, our internal tools, or
+        applicable legal requirements. When we update this policy, we will revise the "Last updated" date on this page.
+        The current version published at this URL is the version that applies.
+      </p>
+
+      <h2 id="contact-information">Contact information</h2>
+      <p>For privacy questions or data requests, contact:</p>
+      <ul class="dot-list">
+        <li>Business: {SITE.businessName} (operating as {SITE.name})</li>
+        <li>Address: {SITE.address}</li>
+        <li>Email: <a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
+        <li>Phone: <a href={`tel:${SITE.phone.replace(/[^0-9+]/g, '')}`}>{SITE.phone}</a></li>
+      </ul>
+    </div>
+  </section>
+</BaseLayout>
